@@ -1,6 +1,6 @@
 import {IteraCloud} from './cloud.js';
 const $=id=>document.getElementById(id), store=window.iteraStore;
-let client=null, account=null, busy=false, timer=null, initialFingerprint='';
+let client=null, account=null, busy=false, timer=null, initialFingerprint='', queued=false;
 const sessionKey='itera-session-v1';
 const status=t=>$('cloudStatus').textContent=t;
 const metaKey=()=> 'itera-sync-meta-'+account;
@@ -10,7 +10,7 @@ const fingerprint=s=>JSON.stringify(canonical(s));
 function meta(){try{return JSON.parse(localStorage.getItem(metaKey())||'null');}catch{return null;}}
 function remember(version,payload){localStorage.setItem(metaKey(),JSON.stringify({version,fingerprint:fingerprint(payload)}));}
 async function sync(){
- if(!client||busy)return;if(!navigator.onLine){status('Offline · changes saved on this device');return;}
+ if(!client)return;if(busy){queued=true;return;}if(!navigator.onLine){status('Offline · changes saved on this device');return;}
  busy=true;$('sync').disabled=true;$('logout').disabled=true;
  try{
  const remote=await client.pull(), local=snapshot(), previous=meta();
@@ -25,12 +25,12 @@ async function sync(){
  }else if(remoteChanged){store.replace(remote.payload);remember(remote.version,remote.payload);}
  else if(changed){const v=await client.push(remote.version,local);remember(v,local);}
  status('Synced · '+new Date().toLocaleTimeString());
- }catch(e){status('Sync pending: '+e.message);}finally{busy=false;$('sync').disabled=!client;$('logout').disabled=!client;}
+ }catch(e){status('Sync pending: '+e.message);}finally{busy=false;$('sync').disabled=!client;$('logout').disabled=!client;if(queued){queued=false;queue();}}
 }
-function queue(){clearTimeout(timer);if(client)timer=setTimeout(sync,1200);}
+function queue(){clearTimeout(timer);if(!client)return;if(busy){queued=true;return;}timer=setTimeout(sync,1200);}
 async function login(register){if(busy||client)return;const form=$('cloudForm');if(!form.reportValidity())return;busy=true;const f=new FormData(form);try{const c=new IteraCloud(f.get('url'),f.get('key'));if(register){await c.signUp(f.get('email'),f.get('password'));status('Registration submitted. Confirm your email if required, then sign in.');return;}const user=await c.signIn(f.get('email'),f.get('password'));account=user.id;client=c;localStorage.setItem(sessionKey,JSON.stringify({url:c.url,key:c.key,session:c.session,account}));store.switchAccount(account);initialFingerprint=fingerprint({categories:[{id:'study',name:'Study',color:'#6366f1',study:true},{id:'daily',name:'Daily work',color:'#e9a23b',study:false}],tasks:[],revisions:[],activity:[],method:'adaptive',theme:'light',accent:'#6366f1',revisionNotify:true,taskNotify:false,quietStart:'',quietEnd:'',exams:[]});form.hidden=true;$('logout').disabled=false;$('sync').disabled=false;status('Signed in');}catch(e){status(e.message);}finally{form.elements.password.value='';busy=false;}if(client)await sync();}
 $('cloudForm').onsubmit=e=>{e.preventDefault();login(false);};$('signup').onclick=()=>login(true);$('sync').onclick=sync;
 $('logout').onclick=()=>{if(busy)return;clearTimeout(timer);client.signOut();localStorage.removeItem(sessionKey);client=null;account=null;store.switchAccount(null);$('cloudForm').hidden=false;$('sync').disabled=true;$('logout').disabled=true;status('Signed out. Account data remains on this device.');};
-window.addEventListener('itera-change',queue);window.addEventListener('online',sync);setInterval(()=>{if(client&&navigator.onLine)sync();},60000);
+window.addEventListener('itera-change',queue);window.addEventListener('online',sync);window.addEventListener('offline',()=>{if(client)status('Offline · changes saved on this device');});setInterval(()=>{if(client&&navigator.onLine)sync();},60000);
 
 try{const saved=JSON.parse(localStorage.getItem(sessionKey)||'null');if(saved?.session?.user?.id===saved?.account&&saved?.account){client=new IteraCloud(saved.url,saved.key);client.session=saved.session;account=saved.account;initialFingerprint=fingerprint({categories:[{id:'study',name:'Study',color:'#6366f1',study:true},{id:'daily',name:'Daily work',color:'#e9a23b',study:false}],tasks:[],revisions:[],activity:[],method:'adaptive',theme:'light',accent:'#6366f1',revisionNotify:true,taskNotify:false,quietStart:'',quietEnd:'',exams:[]});store.switchAccount(account);$('cloudForm').hidden=true;$('logout').disabled=false;$('sync').disabled=false;status(navigator.onLine?'Restoring session…':'Offline · changes saved on this device');if(navigator.onLine)sync();}}catch(e){status('Session restore failed. Sign in again.');}
