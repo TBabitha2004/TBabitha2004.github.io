@@ -1,6 +1,14 @@
 # Itera
 Small steps. Lasting progress.
 
-Initial development scaffold. Open frontend/index.html through a local HTTP server. This is a local-only prototype, not a production release. No quiz feature.
+## Run locally
+From Project_Itera/frontend run `npx http-server .` (requires Node and may download the free package), or use another local HTTP server. Open the URL printed by the server. HTTPS or localhost is required for service workers and secure browser APIs.
 
-Planned: offline synchronization, Supabase authentication, native Android widget, Windows transparent checklist, background reminders, formatted notes and category heatmap. Never commit credentials or personal study data to this public repository.
+## Tests
+Run `node scheduler.test.cjs` from frontend. Browser workflows still need manual testing.
+
+## Current scope
+Local tasks, recurring tasks, priorities, categories, revision scheduling, plain-text notes, resource URLs, activity heatmap, theme, JSON export, and foreground browser notifications. Offline shell caching is implemented but not device-tested. No quiz.
+
+## Remaining
+Supabase authentication and conflict-safe sync; formatted notes; backup import; native Android widget and Windows transparent checklist; reliable background notifications; Drive OAuth if needed; device testing and packaging. Resource links do not upload files or provide offline copies. Never commit secrets or personal data to this public repository.
