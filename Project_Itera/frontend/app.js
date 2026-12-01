@@ -38,3 +38,5 @@ window.iteraStore={
 };
 
 if(window.iteraDesktop){const api=window.iteraDesktop;function publish(){api.publish([...state.tasks.filter(t=>!t.done&&(!t.due||t.due.slice(0,10)<=today())).map(t=>({id:t.id,title:t.title,study:cat(t.category).study})),...state.revisions.filter(r=>r.due<=today()).map(r=>({id:r.id,title:'Revision: '+r.title,study:true}))]);}api.onRequest(publish);api.onComplete(id=>{const t=state.tasks.find(t=>t.id===id&&!t.done);if(t&&!cat(t.category).study)complete(t,'','',false);});window.addEventListener('itera-change',publish);publish();}
+
+if(window.IteraAndroid){function publishAndroid(){window.IteraAndroid.publish(JSON.stringify([...state.tasks.filter(t=>!t.done&&(!t.due||t.due.slice(0,10)<=today())).map(t=>({title:t.title})),...state.revisions.filter(r=>r.due<=today()).map(r=>({title:'Revision: '+r.title}))]));}window.addEventListener('itera-change',publishAndroid);setInterval(publishAndroid,15000);publishAndroid();}
