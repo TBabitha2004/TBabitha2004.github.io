@@ -1,0 +1,27 @@
+{
+  "name": "itera-desktop",
+  "version": "0.1.0",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win portable"
+  },
+  "devDependencies": {
+    "electron": "^39.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "io.itera.desktop",
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "widget.html"
+    ],
+    "extraResources": [
+      {
+        "from": "../frontend",
+        "to": "frontend"
+      }
+    ]
+  }
+}
