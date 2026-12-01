@@ -1,0 +1,25 @@
+name: Itera checks
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'Project_Itera/**'
+      - '.github/workflows/itera-checks.yml'
+permissions:
+  contents: read
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node Project_Itera/frontend/scheduler.test.cjs
+      - run: |
+          cd Project_Itera/frontend
+          for f in app.js notes.js scheduler.js sw.js; do node --check "$f"; done
+          for f in cloud.js sync-ui.js; do node --input-type=module --check < "$f"; done
+      - run: |
+          node --check Project_Itera/desktop/main.cjs
+          node --check Project_Itera/desktop/preload.cjs
