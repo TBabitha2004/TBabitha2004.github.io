@@ -1,1 +1,24 @@
-const CACHE='itera-shell-v5';const FILES=['./index.html','./style.css','./app.js','./scheduler.js','./manifest.json','./icon.svg','./notes.js','./cloud.js','./sync-ui.js'];self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'}))))));self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('itera-shell-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||!e.request.url.startsWith(self.registration.scope))return;e.respondWith(fetch(e.request).then(r=>{if(r.ok&&FILES.some(f=>new URL(f,self.registration.scope).href===e.request.url)){const copy=r.clone();e.waitUntil(caches.open(CACHE).then(c=>c.put(e.request,copy)));}return r;}).catch(()=>caches.open(CACHE).then(c=>c.match(e.request).then(r=>r||(e.request.mode==='navigate'?c.match('./index.html'):Response.error())))));});
+const CACHE = 'itera-shell-v6';
+const FILES = ['./index.html','./style.css','./app.js','./scheduler.js','./manifest.json','./icon.svg','./notes.js','./cloud.js','./sync-ui.js'];
+const shell = new Set(FILES.map(file => new URL(file,self.registration.scope).href));
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES.map(file => new Request(new URL(file,self.registration.scope),{cache:'reload'})))));
+});
+self.addEventListener('activate', event => {
+  event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith('itera-shell-') && key !== CACHE).map(key => caches.delete(key)))).then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  if(request.method !== 'GET' || !request.url.startsWith(self.registration.scope)) return;
+  if(request.mode !== 'navigate' && !shell.has(request.url)) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    try {
+      const response = await fetch(request,{cache:'no-cache'});
+      if(response.ok && shell.has(request.url)) await cache.put(request,response.clone());
+      return response;
+    } catch(error) {
+      return await cache.match(request) || (request.mode === 'navigate' ? await cache.match('./index.html') : undefined) || Response.error();
+    }
+  })());
+});
