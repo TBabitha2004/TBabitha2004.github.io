@@ -26,7 +26,7 @@ async function sync(){
  else {const choice=prompt('Sync conflict. Type CLOUD to replace this device, DEVICE to replace cloud, or cancel to keep both unchanged. Export backups first.','');if(choice==='CLOUD'){backupLocal(local);store.replace(remote.payload);remember(remote.version,remote.payload);}else if(choice==='DEVICE'){backupLocal(remote.payload);const v=await client.push(remote.version,local);remember(v,local);}else{status('Conflict unresolved. Both copies retained.');return;}}
  }else if(remoteChanged){store.replace(remote.payload);remember(remote.version,remote.payload);}
  else if(changed){const v=await client.push(remote.version,local);remember(v,local);}
- status('Synced · '+new Date().toLocaleTimeString());
+ if(fingerprint(snapshot())!==meta()?.fingerprint){queued=true;status('Local changes pending synchronization');}else status('Synced · '+new Date().toLocaleTimeString());
  }catch(e){status('Sync pending: '+e.message);}finally{busy=false;$('sync').disabled=!client;$('logout').disabled=!client;if(queued){queued=false;queue();}}
 }
 function queue(){clearTimeout(timer);if(!client)return;if(busy){queued=true;return;}timer=setTimeout(sync,1200);}
