@@ -1,5 +1,5 @@
 'use strict';
-const $=id=>document.getElementById(id), S=IterScheduler, today=()=>S.day(new Date()), key='itera-v1';
+const $=id=>document.getElementById(id), S=IterScheduler, today=()=>S.day(new Date()); let key='itera-v1';
 const defaults={categories:[{id:'study',name:'Study',color:'#6366f1',study:true},{id:'daily',name:'Daily work',color:'#e9a23b',study:false}],tasks:[],revisions:[],activity:[],method:'adaptive',theme:'light',accent:'#6366f1',revisionNotify:true,taskNotify:false,notified:{}};
 let state;try{state={...defaults,...JSON.parse(localStorage.getItem(key)||'{}')};}catch{state=structuredClone(defaults);}
 let editing=null,studying=null,reviewing=null;
@@ -7,7 +7,7 @@ const uid=()=>crypto.randomUUID(), cat=id=>state.categories.find(c=>c.id===id)||
 const node=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;return e;};
 const btn=(text,fn)=>{const b=node('button',text);b.type='button';b.onclick=fn;return b;};
 function persist(){try{localStorage.setItem(key,JSON.stringify(state));}catch(e){$('status').textContent='Storage failed. Export a backup now.';}}
-function save(){persist();render();}
+function save(){persist();render();window.dispatchEvent(new Event('itera-change'));}
 function complete(t,notes,resource,schedule){t.done=true;t.completedAt=new Date().toISOString();state.activity.push({date:today(),category:t.category});if(schedule)state.revisions.push({id:uid(),title:t.title,notes,resource,category:t.category,due:S.addDays(today(),1),interval:1,step:0});if(+t.repeat){let due=t.due||today()+'T09:00';let date=due.slice(0,10);do{date=S.addDays(date,+t.repeat);}while(date<=today());state.tasks.push({...t,id:uid(),done:false,completedAt:null,due:date+due.slice(10)});}save();}
 function render(){
 document.documentElement.style.colorScheme=state.theme;document.documentElement.style.setProperty('--accent',state.accent);
@@ -30,3 +30,9 @@ $('export').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(
 $('permission').onclick=async()=>{if(!('Notification'in window)){alert('Notifications unavailable');return;}alert(await Notification.requestPermission());};
 function reminders(){if(!('Notification'in window)||Notification.permission!=='granted')return;const items=[...state.revisions.filter(r=>state.revisionNotify&&r.due<=today()).map(r=>({...r,kind:'Revision'})),...state.tasks.filter(t=>state.taskNotify&&!t.done&&t.due&&new Date(t.due)<=new Date()).map(t=>({...t,kind:'Task'}))];for(const item of items){const k=item.id+':'+item.due;if(state.notified[k])continue;try{new Notification('Itera · '+item.kind,{body:item.title});state.notified[k]=true;persist();}catch{break;}}}
 render();setInterval(reminders,60000);reminders();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{$('status').textContent='Local mode · offline page cache unavailable';});
+
+window.iteraStore={
+ read:()=>structuredClone(state),
+ replace:data=>{state={...structuredClone(defaults),...data,notified:{}};persist();render();},
+ switchAccount:id=>{persist();key=id?'itera-account-'+id:'itera-v1';try{state={...structuredClone(defaults),...JSON.parse(localStorage.getItem(key)||'{}')};}catch{state=structuredClone(defaults);}editing=null;studying=null;reviewing=null;render();},
+};
