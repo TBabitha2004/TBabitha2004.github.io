@@ -1,0 +1,2 @@
+const {contextBridge,ipcRenderer}=require('electron');
+contextBridge.exposeInMainWorld('iteraDesktop',{publish:data=>ipcRenderer.send('itera-snapshot',data),request:()=>ipcRenderer.send('itera-request'),complete:id=>ipcRenderer.send('itera-complete',id),open:()=>ipcRenderer.send('itera-open'),onSnapshot:fn=>ipcRenderer.on('itera-snapshot',(_,data)=>fn(data)),onRequest:fn=>ipcRenderer.on('itera-request',()=>fn()),onComplete:fn=>ipcRenderer.on('itera-complete',(_,id)=>fn(id))});
