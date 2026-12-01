@@ -16,6 +16,7 @@ jobs:
         with:
           node-version: '22'
       - run: node Project_Itera/frontend/scheduler.test.cjs
+      - run: node Project_Itera/frontend/cloud.test.cjs
       - run: |
           cd Project_Itera/frontend
           for f in app.js notes.js scheduler.js sw.js; do node --check "$f"; done
