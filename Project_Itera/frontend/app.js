@@ -36,3 +36,5 @@ window.iteraStore={
  replace:data=>{state={...structuredClone(defaults),...data,notified:{}};persist();render();},
  switchAccount:id=>{persist();key=id?'itera-account-'+id:'itera-v1';try{state={...structuredClone(defaults),...JSON.parse(localStorage.getItem(key)||'{}')};}catch{state=structuredClone(defaults);}editing=null;studying=null;reviewing=null;render();},
 };
+
+if(window.iteraDesktop){const api=window.iteraDesktop;function publish(){api.publish([...state.tasks.filter(t=>!t.done&&(!t.due||t.due.slice(0,10)<=today())).map(t=>({id:t.id,title:t.title,study:cat(t.category).study})),...state.revisions.filter(r=>r.due<=today()).map(r=>({id:r.id,title:'Revision: '+r.title,study:true}))]);}api.onRequest(publish);api.onComplete(id=>{const t=state.tasks.find(t=>t.id===id&&!t.done);if(t&&!cat(t.category).study)complete(t,'','',false);});window.addEventListener('itera-change',publish);publish();}
