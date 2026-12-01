@@ -9,6 +9,7 @@ const snapshot=()=>{const s=store.read();delete s.notified;return s;};
 const canonical=s=>Array.isArray(s)?s.map(canonical):s&&typeof s==='object'?Object.fromEntries(Object.keys(s).sort().map(k=>[k,canonical(s[k])])):s;
 const fingerprint=s=>JSON.stringify(canonical(s));
 function meta(){try{return JSON.parse(localStorage.getItem(metaKey())||'null');}catch{return null;}}
+function backupLocal(payload){localStorage.setItem('itera-conflict-backup-'+account,JSON.stringify({savedAt:new Date().toISOString(),payload}));}
 function remember(version,payload){localStorage.setItem(metaKey(),JSON.stringify({version,fingerprint:fingerprint(payload)}));}
 async function sync(){
  if(!client)return;if(busy){queued=true;return;}if(!navigator.onLine){status('Offline · changes saved on this device');return;}
@@ -22,7 +23,7 @@ async function sync(){
  else if(remoteChanged&&changed){
  const empty=!previous&&fingerprint(local)===initialFingerprint;
  if(empty||fingerprint(local)===fingerprint(remote.payload)){store.replace(remote.payload);remember(remote.version,remote.payload);}
- else {const choice=prompt('Sync conflict. Type CLOUD to replace this device, DEVICE to replace cloud, or cancel to keep both unchanged. Export backups first.','');if(choice==='CLOUD'){store.replace(remote.payload);remember(remote.version,remote.payload);}else if(choice==='DEVICE'){const v=await client.push(remote.version,local);remember(v,local);}else{status('Conflict unresolved. Both copies retained.');return;}}
+ else {const choice=prompt('Sync conflict. Type CLOUD to replace this device, DEVICE to replace cloud, or cancel to keep both unchanged. Export backups first.','');if(choice==='CLOUD'){backupLocal(local);store.replace(remote.payload);remember(remote.version,remote.payload);}else if(choice==='DEVICE'){backupLocal(remote.payload);const v=await client.push(remote.version,local);remember(v,local);}else{status('Conflict unresolved. Both copies retained.');return;}}
  }else if(remoteChanged){store.replace(remote.payload);remember(remote.version,remote.payload);}
  else if(changed){const v=await client.push(remote.version,local);remember(v,local);}
  status('Synced · '+new Date().toLocaleTimeString());
