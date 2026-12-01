@@ -1,39 +1,32 @@
 'use strict';
-const key='itera-v1';
-const $=id=>document.getElementById(id);
-const defaults={categories:[{id:'study',name:'Study',color:'#6366f1',study:true},{id:'daily',name:'Daily work',color:'#e9a23b',study:false}],tasks:[],revisions:[],activity:[],method:'adaptive',theme:'light'};
-let state;
-try {state=JSON.parse(localStorage.getItem(key))||defaults;} catch {state=defaults;}
-const save=()=>{localStorage.setItem(key,JSON.stringify(state));render();};
-const day=d=>new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
-const later=n=>{const d=new Date();d.setDate(d.getDate()+n);return day(d);};
+const $=id=>document.getElementById(id), S=IterScheduler, today=()=>S.day(new Date()), key='itera-v1';
+const defaults={categories:[{id:'study',name:'Study',color:'#6366f1',study:true},{id:'daily',name:'Daily work',color:'#e9a23b',study:false}],tasks:[],revisions:[],activity:[],method:'adaptive',theme:'light',accent:'#6366f1',revisionNotify:true,taskNotify:false,notified:{}};
+let state;try{state={...defaults,...JSON.parse(localStorage.getItem(key)||'{}')};}catch{state=structuredClone(defaults);}
+let editing=null,studying=null,reviewing=null;
+const uid=()=>crypto.randomUUID(), cat=id=>state.categories.find(c=>c.id===id)||defaults.categories[0];
 const node=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;return e;};
-const button=(text,fn)=>{const b=node('button',text);b.onclick=fn;return b;};
+const btn=(text,fn)=>{const b=node('button',text);b.type='button';b.onclick=fn;return b;};
+function persist(){try{localStorage.setItem(key,JSON.stringify(state));}catch(e){$('status').textContent='Storage failed. Export a backup now.';}}
+function save(){persist();render();}
+function complete(t,notes,resource,schedule){t.done=true;t.completedAt=new Date().toISOString();state.activity.push({date:today(),category:t.category});if(schedule)state.revisions.push({id:uid(),title:t.title,notes,resource,category:t.category,due:S.addDays(today(),1),interval:1,step:0});if(+t.repeat){let due=t.due||today()+'T09:00';let date=due.slice(0,10);do{date=S.addDays(date,+t.repeat);}while(date<=today());state.tasks.push({...t,id:uid(),done:false,completedAt:null,due:date+due.slice(10)});}save();}
 function render(){
- document.documentElement.style.colorScheme=state.theme;
- $('method').value=state.method;
- $('categories').replaceChildren(...state.categories.map(c=>{const o=node('option',c.name);o.value=c.id;return o;}));
- $('tasks').replaceChildren(...state.tasks.filter(t=>!t.done).map(t=>{
- const c=state.categories.find(c=>c.id===t.category);
- const li=node('li','');li.style.borderLeft='4px solid '+c.color;
- li.append(node('span',t.title+(t.due?' · '+t.due.replace('T',' '):'')),button('Done',()=>{
- if(c.study&&confirm('Schedule revision?')){const notes=prompt('Optional study notes','');state.revisions.push({id:crypto.randomUUID(),title:t.title,notes:notes||'',due:later(1),interval:1,step:0,category:c.id});}
- t.done=true;state.activity.push({date:later(0),category:c.id});save();
- }),button('Delete',()=>{if(confirm('Delete task?')){state.tasks=state.tasks.filter(x=>x.id!==t.id);save();}}));return li;}));
- $('revisions').replaceChildren(...state.revisions.map(r=>{
- const li=node('li','');li.append(node('span',r.title+' · '+r.due),button('Review',()=>{
- if(r.notes)alert(r.notes);
- const rating=prompt('Rate recall: 1 Forgot, 2 Difficult, 3 Good, 4 Easy','3');
- if(!['1','2','3','4'].includes(rating))return;
- const fixed=[1,3,7,14,30,60,90];r.step++;
- r.interval=state.method==='fixed'?fixed[Math.min(r.step,fixed.length-1)]:Math.max(1,Math.min(365,Math.round(r.interval*({1:0,2:1.2,3:2,4:3}[rating]))));
- r.due=later(r.interval);state.activity.push({date:later(0),category:r.category});save();
- }),button('Tomorrow',()=>{r.due=later(1);save();}));return li;}));
- const heat=$('heat');heat.replaceChildren();heat.style.cssText='display:grid;grid-template-columns:repeat(7,1fr);gap:4px';
- for(let i=27;i>=0;i--){const date=later(-i);const events=state.activity.filter(a=>a.date===date);const cell=node('div',date.slice(5));cell.style.cssText='min-height:32px;border:1px solid #8885;padding:4px;border-radius:4px';cell.title=date+': '+events.length+' activities';for(const c of state.categories){const count=events.filter(a=>a.category===c.id).length;if(count){const mark=node('div',c.name+' '+count);mark.style.cssText='background:'+c.color+';color:#111;font-size:11px;overflow-wrap:anywhere';cell.append(mark);}}heat.append(cell);}
+document.documentElement.style.colorScheme=state.theme;document.documentElement.style.setProperty('--accent',state.accent);
+for(const id of ['method','accent','revisionNotify','taskNotify']){if($(id).type==='checkbox')$(id).checked=state[id];else $(id).value=state[id];}
+const selected=$('categories').value;$('categories').replaceChildren(...state.categories.map(c=>{const o=node('option',c.name);o.value=c.id;return o;}));if(state.categories.some(c=>c.id===selected))$('categories').value=selected;
+const pending=state.tasks.filter(t=>!t.done&&(!t.due||t.due.slice(0,10)<=today()));$('summary').textContent=pending.length+' pending today · '+state.revisions.filter(r=>r.due<=today()).length+' revisions due';
+const filter=$('filter').value,q=$('search').value.toLowerCase();$('tasks').replaceChildren(...state.tasks.filter(t=>(filter==='done'?t.done:!t.done&&(filter==='all'||!t.due||t.due.slice(0,10)<=today()))&&t.title.toLowerCase().includes(q)).map(t=>{const li=node('li','');li.style.borderLeft='5px solid '+cat(t.category).color;li.append(node('span',t.title+' · '+cat(t.category).name+' · '+(t.priority||'Normal')+(t.due?' · '+t.due.replace('T',' '):'')));if(!t.done)li.append(btn('Done',()=>{if(cat(t.category).study){studying=t;$('studyForm').reset();$('studyDialog').showModal();}else complete(t,'','',false);}),btn('Edit',()=>{editing=t.id;for(const k of ['title','category','due','priority','repeat'])$('task').elements[k].value=t[k]||({priority:'Normal',repeat:'0'}[k]||'');$('cancelEdit').hidden=false;$('task').scrollIntoView();}));li.append(btn('Delete',()=>{if(confirm('Delete this task?')){state.tasks=state.tasks.filter(x=>x.id!==t.id);save();}}));return li;}));
+$('revisions').replaceChildren(...state.revisions.filter(r=>$('revFilter').value==='all'||r.due<=today()).sort((a,b)=>a.due.localeCompare(b.due)).map(r=>{const li=node('li','');li.append(node('span',r.title+' · '+r.due+(r.due<today()?' · Missed':'')),btn('Review',()=>{reviewing=r;$('reviewTitle').textContent=r.title;$('reviewNotes').textContent=r.notes||'No notes';const a=$('resource');a.hidden=true;try{const u=new URL(r.resource);if(u.protocol==='https:'||u.protocol==='http:'){a.href=u.href;a.hidden=false;}}catch{}$('reviewDialog').querySelector('details').open=false;$('reviewDialog').showModal();}),btn('Reschedule',()=>{const d=prompt('New date (YYYY-MM-DD)',today());if(d&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&!isNaN(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d){r.due=d;save();}}),btn('Remove',()=>{if(confirm('Remove this revision topic?')){state.revisions=state.revisions.filter(x=>x.id!==r.id);save();}}));return li;}));
+$('categoryList').replaceChildren(...state.categories.map(c=>{const li=node('li',c.name+(c.study?' · Study':''));li.style.borderLeft='5px solid '+c.color;return li;}));
+const heat=$('heat');heat.replaceChildren();for(let i=+$('period').value-1;i>=0;i--){const date=S.addDays(today(),-i),events=state.activity.filter(a=>a.date===date),cell=node('div',date.slice(5));cell.className='cell';cell.title=date+': '+events.length+' activities';for(const c of state.categories){const count=events.filter(a=>a.category===c.id).length;if(count){const mark=node('div','');mark.className='mark';mark.style.background=c.color;mark.style.opacity=Math.min(1,.3+count*.2);mark.title=c.name+': '+count;cell.append(mark);}}cell.onclick=()=>alert(date+'\n'+state.categories.map(c=>c.name+': '+events.filter(a=>a.category===c.id).length).join('\n'));heat.append(cell);}
 }
-$('category').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);state.categories.push({id:crypto.randomUUID(),name:f.get('name').trim(),color:f.get('color'),study:f.has('study')});e.target.reset();save();};
-$('task').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);state.tasks.push({id:crypto.randomUUID(),title:f.get('title').trim(),category:f.get('category'),due:f.get('due'),done:false});e.target.reset();save();};
-$('theme').onclick=()=>{state.theme=state.theme==='light'?'dark':'light';save();};
-$('method').onchange=e=>{state.method=e.target.value;save();};
-render();
+$('task').onsubmit=e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));f.title=f.title.trim();if(!f.title)return;if(editing){const t=state.tasks.find(t=>t.id===editing);if(t)Object.assign(t,f);}else state.tasks.push({...f,id:uid(),done:false});editing=null;e.target.reset();$('cancelEdit').hidden=true;save();};
+$('cancelEdit').onclick=()=>{editing=null;$('task').reset();$('cancelEdit').hidden=true;};
+$('category').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target),name=f.get('name').trim();if(!name)return;state.categories.push({id:uid(),name,color:f.get('color'),study:f.has('study')});e.target.reset();save();};
+$('studyForm').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);complete(studying,f.get('notes'),f.get('resource'),true);$('studyDialog').close();};
+$('skip').onclick=()=>{complete(studying,'','',false);$('studyDialog').close();};$('cancelStudy').onclick=()=>$('studyDialog').close();
+$('reviewForm').onsubmit=e=>{e.preventDefault();Object.assign(reviewing,S.next(reviewing,state.method,+new FormData(e.target).get('rating'),today()));state.activity.push({date:today(),category:reviewing.category});$('reviewDialog').close();save();};$('cancelReview').onclick=()=>$('reviewDialog').close();
+$('theme').onclick=()=>{state.theme=state.theme==='light'?'dark':'light';save();};for(const id of ['method','accent','revisionNotify','taskNotify'])$(id).onchange=e=>{state[id]=e.target.type==='checkbox'?e.target.checked:e.target.value;save();};for(const id of ['filter','revFilter','period','search'])$(id).oninput=render;
+$('export').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='itera-backup-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+$('permission').onclick=async()=>{if(!('Notification'in window)){alert('Notifications unavailable');return;}alert(await Notification.requestPermission());};
+function reminders(){if(!('Notification'in window)||Notification.permission!=='granted')return;const items=[...state.revisions.filter(r=>state.revisionNotify&&r.due<=today()).map(r=>({...r,kind:'Revision'})),...state.tasks.filter(t=>state.taskNotify&&!t.done&&t.due&&new Date(t.due)<=new Date()).map(t=>({...t,kind:'Task'}))];for(const item of items){const k=item.id+':'+item.due;if(state.notified[k])continue;try{new Notification('Itera · '+item.kind,{body:item.title});state.notified[k]=true;persist();}catch{break;}}}
+render();setInterval(reminders,60000);reminders();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{$('status').textContent='Local mode · offline page cache unavailable';});
