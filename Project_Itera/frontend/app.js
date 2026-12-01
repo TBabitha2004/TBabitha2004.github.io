@@ -35,7 +35,7 @@ render();setInterval(reminders,60000);reminders();if('serviceWorker'in navigator
 
 window.iteraStore={
  read:()=>structuredClone(state),
- replace:data=>{state={...structuredClone(defaults),...data,notified:{}};persist();render();window.dispatchEvent(new Event('itera-view-change'));},
+ replace:data=>{const notified=state.notified||{};state={...structuredClone(defaults),...data,notified};persist();render();window.dispatchEvent(new Event('itera-view-change'));},
  switchAccount:id=>{persist();key=id?'itera-account-'+id:'itera-v1';try{state={...structuredClone(defaults),...JSON.parse(localStorage.getItem(key)||'{}')};}catch{state=structuredClone(defaults);}editing=null;studying=null;reviewing=null;render();window.dispatchEvent(new Event('itera-view-change'));},
 };
 
