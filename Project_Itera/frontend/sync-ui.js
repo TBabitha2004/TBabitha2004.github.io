@@ -61,3 +61,15 @@ personalButton.onclick=()=>{
  status('Account data copied to personal mode. Cloud data unchanged.');
  }catch(e){status('Copy failed: '+e.message);}
 };
+
+const personalRecovery=document.createElement('button');
+personalRecovery.type='button';
+personalRecovery.textContent='Download previous personal data';
+$('export').after(personalRecovery);
+personalRecovery.onclick=()=>{
+ const raw=localStorage.getItem('itera-personal-before-copy');
+ if(!raw){alert('No previous personal-mode backup available.');return;}
+ const url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));
+ const a=document.createElement('a');a.href=url;a.download='itera-personal-recovery.json';a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
