@@ -41,6 +41,7 @@ const recoveryButton=document.createElement('button');recoveryButton.type='butto
 
 const googleButton=document.createElement('button');
 googleButton.type='button';googleButton.textContent='Sign in with Google';
-$('cloudForm').append(googleButton);
+// Google OAuth is retained for future configuration; not exposed in personal mode.
+// $('cloudForm').append(googleButton);
 googleButton.onclick=async()=>{if(busy||client)return;try{const f=new FormData($('cloudForm'));const c=new IteraCloud(f.get('url'),f.get('key'));await c.googleSignIn(location.origin+location.pathname);}catch(e){status(e.message);}};
 (async()=>{const params=new URLSearchParams(location.search);const code=params.get('code');if(!code||!sessionStorage.getItem('itera-pkce-verifier'))return;if(client){status('Sign out before switching accounts.');return;}busy=true;try{const f=new FormData($('cloudForm'));const c=new IteraCloud(f.get('url'),f.get('key'));const user=await c.exchangeCode(code);account=user.id;client=c;client.onSession=persistSession;persistSession();store.switchAccount(account);initialFingerprint=fingerprint({categories:[{id:'study',name:'Study',color:'#6366f1',study:true},{id:'daily',name:'Daily work',color:'#e9a23b',study:false}],tasks:[],revisions:[],activity:[],method:'adaptive',theme:'light',accent:'#6366f1',revisionNotify:true,taskNotify:false,quietStart:'',quietEnd:'',exams:[]});$('cloudForm').hidden=true;params.delete('code');history.replaceState(null,'',location.pathname+(params.size?'?'+params:''));}catch(e){status('Google sign-in failed: '+e.message);}finally{busy=false;}if(client)sync();})();
