@@ -6,8 +6,8 @@ let editing=null,studying=null,reviewing=null;
 const uid=()=>crypto.randomUUID(), cat=id=>state.categories.find(c=>c.id===id)||defaults.categories[0];
 const node=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;return e;};
 const btn=(text,fn)=>{const b=node('button',text);b.type='button';b.onclick=fn;return b;};
-function persist(){try{localStorage.setItem(key,JSON.stringify(state));}catch(e){$('status').textContent='Storage failed. Export a backup now.';}}
-function save(){persist();render();window.dispatchEvent(new Event('itera-change'));}
+function persist(){try{localStorage.setItem(key,JSON.stringify(state));$('status').textContent=key==='itera-v1'?'Personal mode · saved on this device':'Account mode · saved on this device';return true;}catch(e){$('status').textContent='Storage failed. Export a backup now.';return false;}}
+function save(){const saved=persist();render();window.dispatchEvent(new Event('itera-change'));if(!saved)alert('Your changes are in memory only. Export a backup before closing Itera.');}
 function complete(t,notes,resource,schedule){t.done=true;t.completedAt=new Date().toISOString();state.activity.push({date:today(),category:t.category});if(schedule)state.revisions.push({id:uid(),title:t.title,notes,resource,category:t.category,due:S.addDays(today(),1),interval:1,step:0});if(+t.repeat){let due=t.due||today()+'T09:00';let date=due.slice(0,10);do{date=S.addDays(date,+t.repeat);}while(date<=today());state.tasks.push({...t,id:uid(),done:false,completedAt:null,subtasks:(t.subtasks||[]).map(s=>({...s,done:false})),due:date+due.slice(10)});}save();}
 function render(){
 document.documentElement.style.colorScheme=state.theme;document.documentElement.style.setProperty('--accent',state.accent);
@@ -31,7 +31,7 @@ $('theme').onclick=()=>{state.theme=state.theme==='light'?'dark':'light';save();
 $('export').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='itera-backup-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 $('permission').onclick=async()=>{if(!('Notification'in window)){alert('Notifications unavailable');return;}alert(await Notification.requestPermission());};
 function reminders(){const now=new Date(),clock=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0'),a=state.quietStart,b=state.quietEnd;if(a&&b&&a!==b&&(a<b?clock>=a&&clock<b:clock>=a||clock<b))return;if(!window.iteraDesktop&&(!('Notification'in window)||Notification.permission!=='granted'))return;const items=[...state.revisions.filter(r=>state.revisionNotify&&r.due<=today()).map(r=>({...r,kind:'Revision'})),...state.tasks.filter(t=>state.taskNotify&&!t.done&&t.due&&new Date(t.due)<=new Date()).map(t=>({...t,kind:'Task'}))];for(const item of items){const k=item.id+':'+item.due;if(state.notified[k])continue;try{if(window.iteraDesktop)window.iteraDesktop.notify({title:'Itera · '+item.kind,body:item.title});else new Notification('Itera · '+item.kind,{body:item.title});state.notified[k]=true;persist();}catch{break;}}}
-render();setInterval(reminders,60000);reminders();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{$('status').textContent='Local mode · offline page cache unavailable';});
+render();window.addEventListener('focus',()=>{render();reminders();});document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();reminders();}});setInterval(()=>{render();reminders();},60000);reminders();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{$('status').textContent='Local mode · offline page cache unavailable';});
 
 window.iteraStore={
  read:()=>structuredClone(state),
