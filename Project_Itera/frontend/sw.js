@@ -1,4 +1,4 @@
-const CACHE = 'itera-shell-v6';
+const CACHE = 'itera-shell-v7';
 const FILES = ['./index.html','./style.css','./app.js','./scheduler.js','./manifest.json','./icon.svg','./notes.js','./cloud.js','./sync-ui.js'];
 const shell = new Set(FILES.map(file => new URL(file,self.registration.scope).href));
 self.addEventListener('install', event => {
@@ -15,7 +15,8 @@ self.addEventListener('fetch', event => {
     const cache = await caches.open(CACHE);
     try {
       const response = await fetch(request,{cache:'no-cache'});
-      if(response.ok && shell.has(request.url)) await cache.put(request,response.clone());
+      if(response.ok && (shell.has(request.url)||request.mode==='navigate')) await cache.put(request.mode==='navigate'?new URL('./index.html',self.registration.scope).href:request,response.clone());
+      if(!response.ok && response.status>=500) return await cache.match(request) || (request.mode==='navigate'?await cache.match('./index.html'):undefined) || response;
       return response;
     } catch(error) {
       return await cache.match(request) || (request.mode === 'navigate' ? await cache.match('./index.html') : undefined) || Response.error();
