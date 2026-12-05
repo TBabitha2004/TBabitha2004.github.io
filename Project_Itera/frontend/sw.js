@@ -1,4 +1,4 @@
-const CACHE = 'itera-shell-v8';
+const CACHE = 'itera-shell-v9';
 const FILES = ['./index.html','./style.css','./app.js','./scheduler.js','./manifest.json','./icon.svg','./notes.js','./cloud.js','./sync-ui.js'];
 const shell = new Set(FILES.map(file => new URL(file,self.registration.scope).href));
 self.addEventListener('install', event => {
