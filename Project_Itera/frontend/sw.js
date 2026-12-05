@@ -1,5 +1,5 @@
-const CACHE = 'itera-shell-v9';
-const FILES = ['./index.html','./style.css','./app.js','./scheduler.js','./manifest.json','./icon.svg','./notes.js','./cloud.js','./sync-ui.js'];
+const CACHE = 'itera-shell-v10';
+const FILES = ['./index.html','./style.css','./app.js','./scheduler.js','./manifest.json','./icon.svg','./icon-blue.svg','./notes.js','./cloud.js','./sync-ui.js'];
 const shell = new Set(FILES.map(file => new URL(file,self.registration.scope).href));
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES.map(file => new Request(new URL(file,self.registration.scope),{cache:'reload'})))));
